@@ -1,0 +1,5 @@
+{
+  "note": "Split by scenario family, never by run: variants of one scenario share most of their attack chain. Frozen before any system was run. Tune prompts, thresholds and models on dev only.",
+  "dev": ["1", "4", "5"],
+  "test": ["2", "3", "6", "7"]
+}

@@ -1,0 +1,13 @@
+# Third-party data: fetched by scripts/download_camlds.py and scripts/download_kg.py
+data/camlds/raw/
+data/camlds/labels.json
+data/camlds/attack_times.csv
+data/kg/
+# Local outputs
+runs/
+logs/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+*.part

@@ -1,0 +1,22 @@
+[project]
+name = "cira-mas"
+version = "0.2.0"
+description = "CIRA-MAS prototype: evaluation harness, deterministic ingestion and knowledge graph for incident root cause analysis."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+llm = ["inspect-ai"]
+kg = ["neo4j>=5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
