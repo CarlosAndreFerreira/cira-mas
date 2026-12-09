@@ -133,3 +133,11 @@ Nothing from these sources is redistributed here; the scripts download them.
 - [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog).
 - [CTID Mappings Explorer](https://github.com/center-for-threat-informed-defense/mappings-explorer), KEV → ATT&CK.
 - [OCSF schema](https://schema.ocsf.io/) 1.10.0; `tests/fixtures/ocsf_1_10_0.json` is a list of attribute names derived from it.
+
+## License and citation
+
+MIT License, copyright (c) 2026 Carlos André Ferreira. See [LICENSE](LICENSE). Copies and substantial portions of this software must keep the copyright notice.
+
+If you use this work in research, please cite it. Citation metadata is in [CITATION.cff](CITATION.cff); GitHub shows it under "Cite this repository".
+
+The third-party data this project downloads keeps its own licence and citation requirements, listed above.

@@ -3,6 +3,9 @@ name = "cira-mas"
 version = "0.2.0"
 description = "CIRA-MAS prototype: evaluation harness, deterministic ingestion and knowledge graph for incident root cause analysis."
 requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Carlos André Ferreira" }]
+readme = "README.md"
 dependencies = []
 
 [project.optional-dependencies]
