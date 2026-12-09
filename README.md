@@ -2,6 +2,12 @@
 
 Research prototype for automated root cause analysis in cybersecurity incident response, following the CIRA-MAS architecture (a multi-agent design over LLMs and a CVE → ATT&CK knowledge graph).
 
+The architecture and its evaluation agenda are described in:
+
+> Carlos André Ferreira and Henrique São Mamede. [Agentic AI for Root Cause Analysis in Cybersecurity Incident Response: A Multi-Agent Architecture Based on LLMs and Knowledge Graphs](https://frontend.scms.scika.org/uploads/scms/u1508-ed29-pub1873-zScyv_Pb4ghHvQfp4Si0eiNZOA-lJQoi.pdf). CENTERIS 2026.
+
+That paper is theoretical. This repository is the start of its empirical validation, and it departs from the paper where measurements or later literature called for it (see the results below).
+
 The build order is evaluation first: a labelled incident set, metrics and no-model baselines exist before any agent does, so that every later design choice can be tested against them.
 
 **Status: phases 0 to 2 are done. There is no agent yet and no real model has been run.** Everything in this repository is deterministic.
@@ -138,6 +144,6 @@ Nothing from these sources is redistributed here; the scripts download them.
 
 MIT License, copyright (c) 2026 Carlos André Ferreira. See [LICENSE](LICENSE). Copies and substantial portions of this software must keep the copyright notice.
 
-If you use this work in research, please cite it. Citation metadata is in [CITATION.cff](CITATION.cff); GitHub shows it under "Cite this repository".
+If you use this work in research, please cite the CENTERIS 2026 paper above. Citation metadata is in [CITATION.cff](CITATION.cff); GitHub shows it under "Cite this repository".
 
 The third-party data this project downloads keeps its own licence and citation requirements, listed above.

@@ -9,3 +9,15 @@ version: 0.2.0
 date-released: 2026-12-09
 license: MIT
 repository-code: "https://github.com/CarlosAndreFerreira/cira-mas"
+preferred-citation:
+  type: conference-paper
+  title: "Agentic AI for Root Cause Analysis in Cybersecurity Incident Response: A Multi-Agent Architecture Based on LLMs and Knowledge Graphs"
+  authors:
+    - family-names: Ferreira
+      given-names: Carlos André
+    - family-names: São Mamede
+      given-names: Henrique
+  conference:
+    name: "CENTERIS 2026"
+  year: 2026
+  url: "https://frontend.scms.scika.org/uploads/scms/u1508-ed29-pub1873-zScyv_Pb4ghHvQfp4Si0eiNZOA-lJQoi.pdf"
