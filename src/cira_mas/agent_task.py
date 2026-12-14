@@ -326,7 +326,7 @@ def agent_scorer(incidents: dict[str, Incident], scopes: dict[str, Scope], tacti
 
 
 def agent_eval_task(incidents: list[Incident], tactics: dict, ledgers: Path, graph: object | None = None,
-                    max_messages: int = 60, max_tokens: int = 2048) -> Task:
+                    max_messages: int = 60, max_tokens: int = 2048, token_limit: int | None = None) -> Task:
     """The task over given incidents; `agent` below selects them from CAM-LDS."""
     by_id = {i.incident_id: i for i in incidents}
     scopes = {k: build_scope(i) for k, i in by_id.items()}
@@ -338,15 +338,17 @@ def agent_eval_task(incidents: list[Incident], tactics: dict, ledgers: Path, gra
                 agent_claim()],
         scorer=agent_scorer(by_id, scopes, tactics, graph),
         message_limit=max_messages,
+        token_limit=token_limit,  # total per run; fixed on dev (PREREGISTRATION.md, decision 4)
         config=GenerateConfig(temperature=0.0, max_tokens=max_tokens),
     )
 
 
 @task
 def agent(split: str = "dev", data: str = str(DEFAULT_DATA), graph: bool = False, inject: str = "",
-          sparse: bool = False, ledgers: str = "", max_messages: int = 60) -> Task:
+          sparse: bool = False, ledgers: str = "", max_messages: int = 60, token_limit: int = 0) -> Task:
     if split != "dev":
-        raise ValueError("phase 3 runs on dev only until a pre-registration exists")
+        # Lifted only by the first commit after the tag prereg-phase3-v1 (PREREGISTRATION.md, section 3).
+        raise ValueError("phase 3 runs on dev only until PREREGISTRATION.md is frozen")
     data_dir = Path(data)
     incidents = [i for i in select(camlds.load_incidents(data_dir), data_dir, split) if i.alerts]
     if inject:
@@ -356,4 +358,5 @@ def agent(split: str = "dev", data: str = str(DEFAULT_DATA), graph: bool = False
     if graph:
         from cira_mas.kg_tools import Graph
         kg = Graph()
-    return agent_eval_task(incidents, camlds.tactic_map(data_dir / "labels.json"), directory, kg, max_messages)
+    return agent_eval_task(incidents, camlds.tactic_map(data_dir / "labels.json"), directory, kg, max_messages,
+                           token_limit=token_limit or None)

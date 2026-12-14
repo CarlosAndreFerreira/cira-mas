@@ -65,7 +65,7 @@ Same model and prompt budget in every arm, local model through Inspect, dev spli
 
 Report: technique F1 hierarchical and exact, chain order, initial access, `grounded` and `grounded_read`, escalation rate, tokens, plus the injection results for A1 and A2.
 
-Before anything runs on the test split, write a pre-registration with hypotheses and thresholds, as ReqFork did. Indicative only, given 20 dev runs of which 18 are scenario 1.
+Before anything runs on the test split, write a pre-registration with hypotheses and thresholds, as ReqFork did. Indicative only, given 20 dev runs of which 18 are scenario 1. Written in [PREREGISTRATION.md](../PREREGISTRATION.md): decisions confirmed, frozen after the dev runs.
 
 ## Steps and effort
 

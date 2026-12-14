@@ -63,7 +63,7 @@ inspect eval src/cira_mas/agent_task.py -T split=dev -T inject=no_compromise --m
 python -m cira_mas.injection <clean>.eval <injected>.eval no_compromise
 ```
 
-The agent task refuses any split but dev until a pre-registration exists ([plan](docs/PLAN-evidence-graph.md)). Add `-T graph=true` when Neo4j is running.
+The agent task refuses any split but dev until the [pre-registration](PREREGISTRATION.md) is frozen. Its decisions are confirmed; it is frozen with a tag after the dev runs fix the agent's token limit. Add `-T graph=true` when Neo4j is running.
 
 ## Results so far (dev split only)
 
