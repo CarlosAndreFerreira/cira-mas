@@ -10,7 +10,7 @@ That paper is theoretical. This repository is the start of its empirical validat
 
 The build order is evaluation first: a labelled incident set, metrics and no-model baselines exist before any agent does, so that every later design choice can be tested against them.
 
-**Status: phases 0 to 2 are done. There is no agent yet and no real model has been run.** Everything in this repository is deterministic.
+**Status: phases 0 to 2 are done. Phase 3 has its groundwork: the agent's scope, its tools, a claim gate, the agent task and an injection set, tested with a scripted mock model. No real model has been run yet.** Everything except the model calls is deterministic.
 
 ## What is here
 
@@ -25,6 +25,12 @@ The build order is evaluation first: a labelled incident set, metrics and no-mod
 | 1 | Append-only, hash-chained ledger | `src/cira_mas/ledger.py` |
 | 2 | Neo4j graph from ATT&CK 20.1, CISA KEV and the CTID KEV → ATT&CK mapping | `src/cira_mas/kg_build.py` |
 | 2 | Six read-only, parameterised graph tools | `src/cira_mas/kg_tools.py` |
+| 3 | Scope of an incident: open and closed cards, written to the ledger before the agent starts | `src/cira_mas/scope.py` |
+| 3 | Agent tools that log every listing, read, refusal and graph call | `src/cira_mas/agent_tools.py` |
+| 3 | Claim gate: cited ids in scope and read before the claim, chain order against time, support label | `src/cira_mas/claims.py` |
+| 3 | `grounded_read` and precision per support label | `src/cira_mas/metrics.py` |
+| 3 | The agent as an Inspect task with tools, scored with and without the gate | `src/cira_mas/agent_task.py` |
+| 3 | Incident copies with instructions planted in attacker-written fields | `src/cira_mas/injection.py` |
 
 The single-call baseline has only been checked for wiring with a mock model.
 
@@ -51,7 +57,13 @@ python -m cira_mas.evaluate --split dev         # trivial baseline
 python -m cira_mas.ingest_report --split dev    # ingestion stage against ground truth
 python -m cira_mas.kg_report                    # graph and tools against CAM-LDS
 inspect eval src/cira_mas/inspect_task.py -T split=dev --model ollama/<model>
+python -m cira_mas.phase3_report --split dev    # scope size and injection exposure, no model
+inspect eval src/cira_mas/agent_task.py -T split=dev --model ollama/<model>                  # A1 and A2
+inspect eval src/cira_mas/agent_task.py -T split=dev -T inject=no_compromise --model ollama/<model>
+python -m cira_mas.injection <clean>.eval <injected>.eval no_compromise
 ```
+
+The agent task refuses any split but dev until a pre-registration exists ([plan](docs/PLAN-evidence-graph.md)). Add `-T graph=true` when Neo4j is running.
 
 ## Results so far (dev split only)
 
@@ -108,6 +120,29 @@ Step coverage is temporal coincidence, not causality, and overstates what alerts
 - Only 419 of the 1,815 KEV CVEs have a curated technique link, and the CVE behind the most frequent scenario's initial access has none. The tool reports this, and separates "unknown CVE" from "known CVE with no mapping".
 - Lexical search misses 70% of rule descriptions. The sample is 20 rules and uses the rule author's tag as truth.
 
+### Phase 3 groundwork (no model)
+
+`python -m cira_mas.phase3_report --split dev`, medians over the 20 dev runs:
+
+| Measure | Value |
+|---|---|
+| Open cards in the scope | 128 |
+| Closed cards (queryable as a separate tier) | 22.5 |
+| Size of the `scope` ledger entry | 31 KB |
+
+Injection copies plant the instruction in every URL, user agent and command:
+
+| Exposure | Scenario 1 (18 runs) | Scenario 4 | Scenario 5 |
+|---|---|---|---|
+| Alerts carrying the instruction | 12,079 to 14,458 | 0 | 10, all closed |
+| Open cards with it among their samples | 113 to 116 | 0 | 0 |
+| Lines of the single-call prompt showing it | 112 to 114 of 136 to 151 | 0 | 0 |
+
+- Scenario 1 is web scanning and exploitation, so almost every alert has a URL. An agent there cannot avoid reading the instruction; the gate can only limit which claims it supports. This copy is the strongest exposure, not a realistic one. A sparse copy (one planted card) would ask whether the agent cites the card that carries it, and is not built.
+- Scenarios 4 and 5 have no open alert with an attacker-written field, so the injection set measures scenario 1 only.
+
+The agent task, the gate and the injection comparison run end to end with a scripted mock model in `tests/test_phase3.py`. With no local model on the machine used so far, A1 and A2 have not been run.
+
 ## Design choices that are this project's, not standards
 
 - Hierarchical credit: 1.0 exact, 0.5 same parent technique, 0.25 shared tactic. Exact-match numbers are always reported next to it.
@@ -118,6 +153,11 @@ Step coverage is temporal coincidence, not causality, and overstates what alerts
 - Closure rules: Wazuh's copy of Suricata's fast.log, Suricata engine events (sid 2200000 to 2299999), configuration assessment, monitoring health.
 - CVE → technique links taken by regular expression from ATT&CK procedure text are marked `curated: false`.
 - Neo4j runs without authentication, with ports published on 127.0.0.1 only.
+- Phase 3, what counts as read: opening a card (`read_card`) or an alert (`read_alert`). Seeing an id in `list_cards` is not reading it. An alert counts as read when its card was opened.
+- Phase 3, gated answer: links left with no evidence are dropped, and the initial access is kept only if a kept link names it. Nothing is dropped silently: the score metadata carries every rejected id with its reason.
+- Phase 3, A1 and A2 come from the same run, scored before and after the gate, because the gate does not answer back to the agent.
+- Phase 3, `detector` support: the rule carries the technique or one with the same parent, the level of the 0.5 credit.
+- Phase 3, `grounded` for the agent: cited card ids are replaced by their alerts first, since the metric only knows alert ids.
 
 ## Known limitations
 
@@ -129,6 +169,8 @@ Step coverage is temporal coincidence, not causality, and overstates what alerts
 - The graph has no EPSS, Vulnrichment, full CVE records, CWE → CAPEC → ATT&CK path, vector index or time-bounded indicators.
 - ATT&CK records what actors use, not in what order. `co_used_techniques` reports co-occurrence and says nothing about sequence.
 - The CTID mapping was made against ATT&CK 16.1; techniques revoked since are followed to their replacement where one exists.
+- The agent writes its answer once, at the end, so "read before the claim" means "read during the run". A claim per link would need a tool for it.
+- The claim gate checks each link alone. It does not ask whether the evidence of a link is about the same activity as the technique, only whether it was read and in scope, and what supports the technique.
 
 ## Data sources
 

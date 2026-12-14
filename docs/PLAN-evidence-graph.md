@@ -1,6 +1,6 @@
 # Plan: an evidence graph for the first agent (phase 3)
 
-Status: plan, nothing built. It changes nothing in phases 0 to 2 and uses the dev split only; the test split stays unread.
+Status: steps 1 to 6 are built and tested with a scripted mock model (see the README). Step 7, the runs with a local model, is not done. Nothing in phases 0 to 2 changed except two new metrics in `metrics.py`; the test split stays unread.
 
 ## Why
 

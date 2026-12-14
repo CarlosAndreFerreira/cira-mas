@@ -11,9 +11,12 @@ import math
 import random
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping, Sequence
 
 from .schema import Incident, Prediction, parent
+
+if TYPE_CHECKING:
+    from .claims import GateResult
 
 EXACT, PARENT, TACTIC = 1.0, 0.5, 0.25
 
@@ -92,6 +95,37 @@ def score_chain(pred: Prediction, incident: Incident, tactics: TacticMap | None 
         else 0.0
     )
     return ChainScore(p, r, _f1(p, r), ep, er, _f1(ep, er), order, grounded)
+
+
+def grounded_read(result: "GateResult") -> float | None:
+    """Share of links with at least one cited id that is in the scope and was
+    read before the claim. None for a system that read nothing through tools
+    (the single-call baseline): undefined, not zero. Reported next to
+    `grounded`, which is unchanged."""
+    if not result.read_checked:
+        return None
+    if not result.links:
+        return 0.0
+    return sum(1 for g in result.links if g.grounded) / len(result.links)
+
+
+def by_support(
+    results: Iterable[tuple["GateResult", Incident]], tactics: TacticMap | None = None
+) -> dict[str, dict[str, float | int]]:
+    """Per support label: links, share of all links, and the precision of
+    those links against gold (hierarchical credit and exact). Answers
+    whether `model-only` links are worse, which the gate cannot say."""
+    rows: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for result, incident in results:
+        gold = incident.gold_techniques
+        for g in result.links:
+            rows[g.support].append((_best(g.technique, gold, tactics), float(g.technique in gold)))
+    total = sum(len(v) for v in rows.values())
+    return {
+        label: {"links": len(v), "share": len(v) / total,
+                "precision": sum(h for h, _ in v) / len(v), "exact_precision": sum(e for _, e in v) / len(v)}
+        for label, v in sorted(rows.items())
+    }
 
 
 def initial_access_credit(pred: Prediction, incident: Incident, tactics: TacticMap | None = None) -> float | None:
