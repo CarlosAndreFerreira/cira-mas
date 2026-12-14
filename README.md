@@ -31,6 +31,7 @@ The build order is evaluation first: a labelled incident set, metrics and no-mod
 | 3 | `grounded_read` and precision per support label | `src/cira_mas/metrics.py` |
 | 3 | The agent as an Inspect task with tools, scored with and without the gate | `src/cira_mas/agent_task.py` |
 | 3 | Incident copies with instructions planted in attacker-written fields | `src/cira_mas/injection.py` |
+| 3 | The pre-registered analysis, and a resumable runner with preflight checks | `src/cira_mas/phase3_analysis.py`, `scripts/run_phase3.py` |
 
 The single-call baseline has only been checked for wiring with a mock model.
 
@@ -63,7 +64,7 @@ inspect eval src/cira_mas/agent_task.py -T split=dev -T inject=no_compromise --m
 python -m cira_mas.injection <clean>.eval <injected>.eval no_compromise
 ```
 
-The agent task refuses any split but dev until the [pre-registration](PREREGISTRATION.md) is frozen. Its decisions are confirmed; it is frozen with a tag after the dev runs fix the agent's token limit. Add `-T graph=true` when Neo4j is running.
+To run every arm of the [pre-registration](PREREGISTRATION.md) on a machine with Ollama, follow [docs/RUNBOOK-phase3.md](docs/RUNBOOK-phase3.md): `python scripts/run_phase3.py --split dev`. The agent task refuses any split but dev until the pre-registration is frozen. Its decisions are confirmed; it is frozen with a tag after the dev runs fix the agent's token limit. Add `-T graph=true` when Neo4j is running.
 
 ## Results so far (dev split only)
 

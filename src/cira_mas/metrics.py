@@ -97,6 +97,13 @@ def score_chain(pred: Prediction, incident: Incident, tactics: TacticMap | None 
     return ChainScore(p, r, _f1(p, r), ep, er, _f1(ep, er), order, grounded)
 
 
+def link_credit(technique: str, incident: Incident, tactics: TacticMap | None = None) -> tuple[float, float]:
+    """Hierarchical and exact credit of one predicted technique against the
+    run's gold, as `by_support` counts it."""
+    gold = incident.gold_techniques
+    return _best(technique, gold, tactics), float(technique in gold)
+
+
 def grounded_read(result: "GateResult") -> float | None:
     """Share of links with at least one cited id that is in the scope and was
     read before the claim. None for a system that read nothing through tools

@@ -232,7 +232,12 @@ def agent_setup(scopes: dict[str, Scope], ledgers: Path, graph: object | None):
         scope = scopes[str(state.sample_id)]
         path = _ledger_path(ledgers, scope.incident_id, state.epoch)
         if path.exists():
-            raise RuntimeError(f"ledger {path} already exists; give a new ledgers directory")
+            # A retried sample (retry_on_error): keep the failed attempt's
+            # ledger beside the new one instead of appending to it.
+            n = 1
+            while path.with_name(f"{path.stem}.attempt{n}.jsonl").exists():
+                n += 1
+            path.rename(path.with_name(f"{path.stem}.attempt{n}.jsonl"))
         ledger = Ledger(path)
         record(scope, ledger)
         at = AgentTools(scope, ledger, graph)
@@ -319,7 +324,12 @@ def agent_scorer(incidents: dict[str, Incident], scopes: dict[str, Scope], tacti
                       "initial_access_credit": metrics.initial_access_credit(pred, incident, tactics),
                       "gated_initial_access_credit": metrics.initial_access_credit(gated, incident, tactics),
                       "prediction": _pred_json(pred), "gated": _pred_json(gated), "gate": result.to_json(),
-                      "read_planted": read_planted, "cites_planted": cites_planted},
+                      "read_planted": read_planted, "cites_planted": cites_planted,
+                      # Per link, for H4 (precision by support label) without reloading the gold.
+                      "link_credit": [{"technique": g.technique, "support": g.support, "labels": list(g.labels),
+                                       **dict(zip(("hierarchical", "exact"),
+                                                  metrics.link_credit(g.technique, incident, tactics)))}
+                                      for g in result.links]},
         )
 
     return score

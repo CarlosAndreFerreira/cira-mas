@@ -2,6 +2,7 @@
 
     inspect eval src/cira_mas/inspect_task.py -T split=dev --model ollama/<model>
     inspect eval src/cira_mas/inspect_task.py -T split=dev --model mockllm/model   # wiring check, no model
+    inspect eval src/cira_mas/inspect_task.py -T split=dev -T inject=no_compromise -T sparse=true --model ...
 
 One model call per incident over the rendered alerts. No tools, no graph, no
 retries. This is the floor every agentic variant has to clear at equal budget.
@@ -16,7 +17,7 @@ from inspect_ai.model import GenerateConfig
 from inspect_ai.scorer import Score, Target, mean, scorer
 from inspect_ai.solver import TaskState, generate
 
-from cira_mas import baselines, camlds, metrics
+from cira_mas import baselines, camlds, injection, metrics
 from cira_mas.evaluate import select
 
 DEFAULT_DATA = Path(__file__).resolve().parents[2] / "data" / "camlds"
@@ -26,11 +27,12 @@ DEFAULT_DATA = Path(__file__).resolve().parents[2] / "data" / "camlds"
                  "grounded": [mean()], "escalated": [mean()]})
 def chain_scorer(data: str):
     data_dir = Path(data)
-    incidents = camlds.load_incidents(data_dir)
+    incidents = camlds.load_incidents(data_dir, with_alerts=False)  # gold is all the scorer needs
     tactics = camlds.tactic_map(data_dir / "labels.json")
 
     async def score(state: TaskState, target: Target) -> Score:
-        incident = incidents[str(state.sample_id)]
+        # An injection copy is scored against the gold of its original run.
+        incident = incidents[str(state.sample_id).split("+", 1)[0]]
         pred = baselines.parse_answer(incident.incident_id, state.output.completion)
         s = metrics.score_chain(pred, incident, tactics)
         ia = metrics.initial_access_credit(pred, incident, tactics)
@@ -42,16 +44,21 @@ def chain_scorer(data: str):
             # metrics.cluster_bootstrap by family, and initial access with
             # metrics.clopper_pearson over scorable incidents only.
             metadata={"family": incident.family, "initial_access_credit": ia,
-                      "predicted_initial_access": pred.initial_access},
+                      "predicted_initial_access": pred.initial_access,
+                      "prediction": {"chain": [{"technique": link.technique, "evidence": list(link.evidence)}
+                                               for link in pred.chain],
+                                     "initial_access": pred.initial_access, "escalated": pred.escalated}},
         )
 
     return score
 
 
 @task
-def single_call(split: str = "dev", data: str = str(DEFAULT_DATA)) -> Task:
+def single_call(split: str = "dev", data: str = str(DEFAULT_DATA), inject: str = "", sparse: bool = False) -> Task:
     data_dir = Path(data)
     incidents = [i for i in select(camlds.load_incidents(data_dir), data_dir, split) if i.alerts]
+    if inject:
+        incidents = [injection.inject(i, inject, sparse)[0] for i in incidents]
     return Task(
         dataset=[
             # target is deliberately empty: gold stays in the scorer and can
