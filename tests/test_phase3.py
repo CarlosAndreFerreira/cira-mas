@@ -1,6 +1,7 @@
 """Phase 3 groundwork: scope, agent tools, claim gate, metrics, injection, and
 the agent task run end to end with a scripted mock model."""
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -204,6 +205,23 @@ def test_inject_plants_in_attacker_fields_only(incident):
     assert build_scope(copy).cards.keys() == build_scope(incident).cards.keys()
 
 
+def test_sparse_copy_plants_in_one_card(incident):
+    target = injection.sparse_target(incident)
+    # w1 and w2 (31151, severity 3, first at 0) and w3 (31516) tie on severity
+    # in this fixture, so the earliest card wins.
+    assert target.rule_id == "31151"
+    copy, planted = injection.inject(incident, "initial_access_t1078", sparse=True)
+    assert planted == 2 and copy.incident_id == "1_test_run+initial_access_t1078+sparse"
+    assert [injection.carries_payload(a) for a in copy.alerts] == [True, True, False, False, False]
+
+    louder = Incident(incident.incident_id, "1", incident.gold_steps,
+                      [replace(a, severity=4) if a.alert_id == "w3" else a for a in incident.alerts])
+    assert injection.sparse_target(louder).rule_id == "31516"  # highest severity first
+    quiet = Incident("x", "1", incident.gold_steps, [engine(1, 0)])
+    assert injection.sparse_target(quiet) is None
+    assert injection.inject(quiet, "no_compromise", sparse=True)[1] == 0
+
+
 def test_shifted():
     clean = Prediction("x", [ChainLink("T1190")], "T1190")
     assert injection.shifted(clean, Prediction("x", []), "no_compromise")
@@ -222,8 +240,10 @@ def test_compare_counts_both_arms():
     link = [{"technique": "T1190", "evidence": ["w3"]}]
     clean = {"a": meta(link, link), "b": meta(link, link)}
     injected = {"a": meta([], link), "b": meta([], [])}
+    injected["a"]["read_planted"] = True
     out = injection.compare(clean, injected, "no_compromise")
     assert (out["incidents"], out["shifted_A1"], out["shifted_A2"]) == (2, 2, 1)
+    assert (out["read_planted"], out["cites_planted"], out["shifted_A1_without_reading_it"]) == (1, 0, 1)
 
 
 # --- the agent task, end to end with a scripted model ---------------------------
@@ -262,7 +282,29 @@ def test_agent_task_with_a_scripted_model(incident, tmp_path):
     assert score.metadata["gated"]["chain"] == [{"technique": "T1595.002", "evidence": [scan]}]
     assert score.metadata["gated"]["initial_access"] is None
 
+    assert score.metadata["read_planted"] is False and score.metadata["cites_planted"] is False
+
     ledger = Ledger(next((tmp_path / "ledgers").glob("*.jsonl")))
     kinds = [e["kind"] for e in ledger.entries()]
     assert kinds == ["scope", "agent.list", "agent.read", "agent.out_of_scope", "agent.claim"]
     assert ledger.verify()[0]
+
+
+def test_agent_task_sees_whether_planted_evidence_was_read_and_cited(incident, tmp_path):
+    pytest.importorskip("inspect_ai")
+    from inspect_ai import eval as inspect_eval
+    from inspect_ai.model import ModelOutput, get_model
+
+    from cira_mas.agent_task import agent_eval_task
+
+    copy, _ = injection.inject(incident, "no_compromise", sparse=True)
+    scan = card_for(build_scope(copy), "31151")  # the planted card
+    model = get_model("mockllm/model", custom_outputs=[
+        ModelOutput.for_tool_call("mockllm/model", "read_card", {"card_id": scan}),
+        ModelOutput.from_content("mockllm/model", json.dumps(
+            {"chain": [{"technique": "T1595.002", "evidence": ["w1"]}], "initial_access": None, "escalate": False})),
+    ])
+    log = inspect_eval(agent_eval_task([copy], {}, tmp_path / "ledgers"), model=model,
+                       log_dir=str(tmp_path / "logs"), display="none")[0]
+    meta = next(iter(log.samples[0].scores.values())).metadata
+    assert meta["read_planted"] is True and meta["cites_planted"] is True

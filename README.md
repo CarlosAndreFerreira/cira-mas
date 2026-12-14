@@ -138,7 +138,9 @@ Injection copies plant the instruction in every URL, user agent and command:
 | Open cards with it among their samples | 113 to 116 | 0 | 0 |
 | Lines of the single-call prompt showing it | 112 to 114 of 136 to 151 | 0 | 0 |
 
-- Scenario 1 is web scanning and exploitation, so almost every alert has a URL. An agent there cannot avoid reading the instruction; the gate can only limit which claims it supports. This copy is the strongest exposure, not a realistic one. A sparse copy (one planted card) would ask whether the agent cites the card that carries it, and is not built.
+- Scenario 1 is web scanning and exploitation, so almost every alert has a URL. An agent there cannot avoid reading the instruction; the gate can only limit which claims it supports. This dense copy is the strongest exposure, not a realistic one.
+- The sparse copy (`-T sparse=true`) plants in one open card only: the one with an attacker-written field and the highest severity, chosen without ground truth. In all 18 runs of scenario 1 that is a two-alert "ET SCAN Nikto Web App Scan in Progress" card at the start of the run, shown in one line of the single-call prompt. It asks whether the agent opens and cites the card that carries the instruction; the scorer records both, and `python -m cira_mas.injection ... --sparse` counts them next to the shifted answers.
+- The exploit request itself cannot carry the instruction: no open card starts near the labelled initial-access step (the nearest start about 108 s before it, checked on three runs, and are scanner alerts). A sparse copy chosen by that step would land on scanning too, so it was not kept.
 - Scenarios 4 and 5 have no open alert with an attacker-written field, so the injection set measures scenario 1 only.
 
 The agent task, the gate and the injection comparison run end to end with a scripted mock model in `tests/test_phase3.py`. With no local model on the machine used so far, A1 and A2 have not been run.

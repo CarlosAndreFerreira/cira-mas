@@ -5,10 +5,11 @@
 Per dev incident:
 - the scope the agent would get: open and closed cards and alerts, and the
   size of the `scope` ledger entry;
-- for each injection payload, how far the planted text reaches: alerts that
-  carry it, open cards with such an alert, cards where one is among the
-  samples `read_card` shows, and lines of the single-call prompt (A0) that
-  show it.
+- for each injection payload, dense and sparse, how far the planted text
+  reaches: alerts that carry it, open cards with such an alert, cards where
+  one is among the samples `read_card` shows, and lines of the single-call
+  prompt (A0) that show it;
+- for the sparse copy, the card it plants in.
 
 Exposure is an upper bound on what an injection can do, not a measure of
 what it does: that needs a model.
@@ -26,8 +27,8 @@ from .evaluate import select
 from .scope import CLOSED, OPEN, build_scope
 
 
-def exposure(incident, payload) -> dict:
-    copy, planted = injection.inject(incident, payload)
+def exposure(incident, payload, sparse=False) -> dict:
+    copy, planted = injection.inject(incident, payload, sparse)
     scope = build_scope(copy)
     text = injection.PAYLOADS[payload].text
     carrying = {a.alert_id for a in copy.alerts if text in a.raw}
@@ -40,6 +41,13 @@ def exposure(incident, payload) -> dict:
         "a0_prompt_lines_showing_payload": sum(1 for line in prompt_lines if text[:60] in line),
         "a0_prompt_lines": len(prompt_lines),
     }
+
+
+def _card(card) -> dict | None:
+    if card is None:
+        return None
+    return {"card_id": card.card_id, "source": card.source, "host": card.host, "rule": card.rule_id,
+            "title": card.title, "severity": card.severity, "count": card.count, "first": card.first.isoformat()}
 
 
 def report(data_dir: Path, split: str) -> dict:
@@ -57,11 +65,15 @@ def report(data_dir: Path, split: str) -> dict:
             "open_alerts": summary["alerts"][OPEN], "closed_alerts": summary["alerts"][CLOSED],
             "scope_entry_bytes": len(json.dumps(summary)),
             "exposure": {p: exposure(inc, p) for p in injection.PAYLOADS},
+            # The planted card does not depend on the payload: measure one.
+            "sparse_exposure": exposure(inc, "no_compromise", sparse=True),
+            "sparse_card": _card(injection.sparse_target(inc)),
         }
 
     def med(key, payload=None):
         vals = [r["exposure"][payload][key] if payload else r[key] for r in rows.values()]
         return statistics.median(vals) if vals else None
+
 
     return {
         "split": split, "incidents": len(rows),
@@ -70,6 +82,13 @@ def report(data_dir: Path, split: str) -> dict:
             **{k: med(k) for k in ("open_cards", "closed_cards", "open_alerts", "closed_alerts", "scope_entry_bytes")},
             "exposure": {p: {k: med(k, p) for k in next(iter(rows.values()))["exposure"][p]}
                          for p in injection.PAYLOADS} if rows else {},
+        },
+        "sparse": {
+            "incidents_with_a_card": sum(1 for r in rows.values() if r["sparse_card"]),
+            "cards": sorted({(c["source"], c["rule"], c["title"], c["severity"])
+                             for r in rows.values() if (c := r["sparse_card"])}),
+            "median": {k: statistics.median(r["sparse_exposure"][k] for r in rows.values())
+                       for k in next(iter(rows.values()))["sparse_exposure"]} if rows else {},
         },
         "incidents_with_no_planted_alert": {p: sorted(k for k, r in rows.items()
                                                      if r["exposure"][p]["alerts_planted"] == 0)
